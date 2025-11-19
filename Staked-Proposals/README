@@ -1,0 +1,235 @@
+# Decentralized Community Governance Smart Contract
+A comprehensive stake-based DAO (Decentralized Autonomous Organization) voting platform built on the Stacks blockchain using Clarity smart contracts. This system enables transparent, weighted voting for community decision-making with built-in stake requirements and governance controls.
+
+## Features
+- **Stake-Based Proposals**: Creators must stake STX tokens to submit proposals
+- **Weighted Voting System**: Configurable voting power for different member tiers
+- **Transparent Governance**: All votes and proposals recorded on-chain
+- **Flexible Voting Periods**: Configurable duration with min/max limits
+- **Emergency Controls**: Contract owner can terminate proposals if needed
+- **Stake Recovery**: Approved proposals return stakes to creators
+- **Verified Members**: Support for verified member status with enhanced privileges
+
+## Technical Specifications
+### Constants
+- **Voting Period**: 1-28 days (144-4032 blocks)
+- **Default Voting Period**: ~1 week (1008 blocks)
+- **Minimum Stake**: 1 STX (1,000,000 micro-STX)
+- **Maximum Voting Power**: 1000 units
+- **Administrator Multiplier**: 10x voting power
+- **Title Length**: Max 100 characters
+- **Description Length**: Max 500 characters
+
+### Error Codes
+| Code | Error | Description |
+|------|-------|-------------|
+| u100 | ERR-UNAUTHORIZED-ACCESS | Caller lacks required permissions |
+| u101 | ERR-PROPOSAL-NOT-FOUND | Invalid or non-existent proposal ID |
+| u102 | ERR-FORBIDDEN-ACTION | Action not allowed in current state |
+| u103 | ERR-VOTING-PERIOD-EXPIRED | Voting window has closed |
+| u104 | ERR-DUPLICATE-VOTE-ATTEMPT | User already voted on proposal |
+| u105 | ERR-INVALID-VOTE-CHOICE | Invalid vote option provided |
+| u106 | ERR-PROPOSAL-ALREADY-EXISTS | Proposal ID collision |
+| u107 | ERR-ACTIVE-VOTING-IN-PROGRESS | Cannot finalize during voting |
+| u108 | ERR-INSUFFICIENT-STAKE-BALANCE | Insufficient tokens staked |
+| u109 | ERR-INVALID-PARAMETER-VALUE | Invalid input parameter |
+| u110 | ERR-PROPOSAL-CREATION-FAILED | Failed to create proposal |
+
+## Core Functions
+### Public Functions
+#### Proposal Management
+
+**`create-new-proposal`**
+```clarity
+(create-new-proposal (proposal-title (string-ascii 100)) (proposal-description (string-ascii 500)))
+```
+Creates a new governance proposal. Requires staking minimum STX amount.
+
+**Returns**: `(ok uint)` - New proposal ID
+
+**`submit-vote`**
+```clarity
+(submit-vote (proposal-id uint) (vote-choice bool))
+```
+Cast a vote on an active proposal. `true` = affirmative, `false` = negative.
+
+**Returns**: `(ok bool)`
+
+**`finalize-proposal`**
+```clarity
+(finalize-proposal (proposal-id uint))
+```
+Finalizes a proposal after voting period ends. Returns stake if approved.
+
+**Returns**: `(ok bool)`
+
+**`withdraw-staked-tokens`**
+```clarity
+(withdraw-staked-tokens (proposal-id uint))
+```
+Withdraw tokens staked on a completed proposal.
+
+**Returns**: `(ok uint)` - Amount withdrawn
+
+#### Administrative Functions
+**`set-member-voting-power`**
+```clarity
+(set-member-voting-power (member-address principal) (voting-power-weight uint) (verified-member-status bool))
+```
+Admin-only: Assigns voting power and verification status to members.
+
+**`update-minimum-stake-requirement`**
+```clarity
+(update-minimum-stake-requirement (new-minimum-stake-amount uint))
+```
+Admin-only: Updates minimum stake required for proposals.
+
+**`update-voting-period-duration`**
+```clarity
+(update-voting-period-duration (new-period-block-count uint))
+```
+Admin-only: Updates default voting period (144-4032 blocks).
+
+**`set-governance-system-status`**
+```clarity
+(set-governance-system-status (active-status bool))
+```
+Admin-only: Enables or disables the governance system.
+
+**`emergency-terminate-proposal`**
+```clarity
+(emergency-terminate-proposal (proposal-id uint))
+```
+Admin-only: Emergency termination of active proposals with stake return.
+
+### Read-Only Functions
+**`get-proposal-information`**
+```clarity
+(get-proposal-information (proposal-id uint))
+```
+Returns complete proposal details.
+
+**`calculate-proposal-results`**
+```clarity
+(calculate-proposal-results (proposal-id uint))
+```
+Calculates and returns voting results including percentages.
+
+**`get-vote-record`**
+```clarity
+(get-vote-record (proposal-id uint) (voter-address principal))
+```
+Returns voting record for specific voter on a proposal.
+
+**`get-member-voting-power-weight`**
+```clarity
+(get-member-voting-power-weight (member-address principal))
+```
+Returns member's current voting power weight.
+
+**`is-voting-period-active`**
+```clarity
+(is-voting-period-active (proposal-id uint))
+```
+Checks if proposal is currently accepting votes.
+
+## Data Structures
+### Proposal Structure
+```clarity
+{
+  title: (string-ascii 100),
+  description: (string-ascii 500),
+  creator-address: principal,
+  voting-start-block-height: uint,
+  voting-end-block-height: uint,
+  total-affirmative-votes: uint,
+  total-negative-votes: uint,
+  total-unique-voters: uint,
+  is-proposal-active: bool,
+  staked-amount-by-creator: uint,
+  creation-block-height: uint
+}
+```
+
+### Vote Record Structure
+```clarity
+{
+  vote-choice: bool,
+  voting-power-weight: uint,
+  vote-cast-block-height: uint,
+  vote-timestamp-block: uint
+}
+```
+
+### Member Voting Power Structure
+```clarity
+{
+  voting-power-weight: uint,
+  assignment-block-height: uint,
+  is-verified-member-status: bool
+}
+```
+
+## Usage Examples
+### Creating a Proposal
+
+```clarity
+(contract-call? .governance-contract create-new-proposal
+  "Increase treasury allocation"
+  "Proposal to increase monthly treasury allocation from 10,000 to 15,000 STX for development funding."
+)
+```
+
+### Voting on a Proposal
+
+```clarity
+;; Vote affirmative
+(contract-call? .governance-contract submit-vote u1 true)
+
+;; Vote negative
+(contract-call? .governance-contract submit-vote u1 false)
+```
+
+### Checking Results
+```clarity
+(contract-call? .governance-contract calculate-proposal-results u1)
+```
+
+### Setting Member Voting Power (Admin)
+
+```clarity
+(contract-call? .governance-contract set-member-voting-power
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+  u5
+  true
+)
+```
+
+## Governance Flow
+1. **Proposal Creation**
+   - User stakes minimum STX amount
+   - Proposal is recorded with unique ID
+   - Voting period begins after 1 block
+
+2. **Voting Phase**
+   - Members cast weighted votes (affirmative/negative)
+   - Each member can vote once per proposal
+   - Votes are immutable once cast
+
+3. **Finalization**
+   - After voting period ends, anyone can finalize
+   - Results calculated: approved if affirmative > negative
+   - Stakes returned to creator if approved
+   - Stakes retained by contract if rejected
+
+4. **Stake Withdrawal**
+   - Participants can withdraw stakes after voting ends
+   - Creators receive automatic return on approval
+
+## Security Features
+- **Access Control**: Admin functions restricted to contract owner
+- **Stake Requirements**: Prevents spam proposals
+- **One Vote Per Member**: Prevents vote manipulation
+- **Time-Locked Voting**: Clear start/end boundaries
+- **Emergency Controls**: Admin can terminate problematic proposals
+- **Transparent Tracking**: All actions recorded on-chain
